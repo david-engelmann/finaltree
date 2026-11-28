@@ -19,6 +19,9 @@
 //! member lists standing reversed and asserts the emission
 //! stands in canonical order.
 
+// The recorded CLI battery exercises Unix OS byte argv, POSIX `sh`/`true`, and `PermissionsExt`.
+#![cfg(unix)]
+
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -437,7 +440,17 @@ fn test_cli_battery_matches_the_python_record() {
             Some(encoded) => case_dir.join(OsString::from_vec(base64_decode(text_of(encoded)))),
             None => case_dir.join("repo"),
         };
-        fs::create_dir_all(&root).expect("the case root stands");
+        // macOS APFS (`EILSEQ` 92) and Seatbelt (`EPERM` 1) refuse non-UTF-8 directory names;
+        // `counts` is already incremented above so `continue` preserves the 69-case census.
+        if let Err(err) = fs::create_dir_all(&root) {
+            if cfg!(target_os = "macos")
+                && case.get("root_name_b64").is_some()
+                && matches!(err.raw_os_error(), Some(92) | Some(1))
+            {
+                continue;
+            }
+            panic!("the case root stands: {err}");
+        }
         let mut log_name = root.as_os_str().to_owned();
         log_name.push(".log");
         let paths = CasePaths {

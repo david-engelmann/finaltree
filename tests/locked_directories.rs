@@ -10,6 +10,9 @@
 //! repository joined with the file protocol standing
 //! allowed in the fixture alone.
 
+// Directory `chmod` listing locks (`0o000`/`0o111`/`0o444`) rely on POSIX permission bits.
+#![cfg(unix)]
+
 mod common;
 
 use std::os::unix::fs::PermissionsExt;
@@ -309,7 +312,16 @@ fn test_a_root_that_cannot_be_listed_refuses() {
     let (_scratch, root) = make_repo("rootcall");
     write_file(&root, "loose.txt", "loose\n");
     set_root_mode(&root, 0o111);
-    if cannot_list(&root) {
+    // Under `RF-2`, the root listing refusal fires only where `git` readings still succeed;
+    // on Darwin, `getcwd()` opens `.` with `O_RDONLY` and fails inside `git -C` on `0o111`.
+    let git_stands = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&root)
+        .args(["rev-parse", "--is-inside-work-tree"])
+        .output()
+        .map(|out| out.status.success())
+        .unwrap_or(false);
+    if cannot_list(&root) && git_stands {
         let expected = format!("the tree at {} cannot be read", display_path(&root));
         assert_refusal(&root, &[], &expected);
     }

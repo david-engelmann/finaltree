@@ -5,6 +5,9 @@
 //! factory, a.txt as alpha and b.txt as beta committed as
 //! initial.
 
+// Not every integration test binary calls every shared helper (especially on Windows).
+#![allow(dead_code)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -36,7 +39,11 @@ impl Drop for Scratch {
 pub fn pinned(command: &mut Command) -> &mut Command {
     command
         .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        // Windows uses `NUL` rather than `/dev/null` for an empty global config device.
+        .env(
+            "GIT_CONFIG_GLOBAL",
+            if cfg!(windows) { "NUL" } else { "/dev/null" },
+        )
         .env("GIT_AUTHOR_NAME", "Finaltree Tests")
         .env("GIT_AUTHOR_EMAIL", "tests@example.invalid")
         .env("GIT_COMMITTER_NAME", "Finaltree Tests")
@@ -97,4 +104,13 @@ pub fn make_factory_repo(root: &Path) {
     write_file(root, "b.txt", "beta\n");
     git(root, &["add", "."]);
     git(root, &["commit", "-q", "-m", "initial"]);
+}
+
+// Portable zero-exit command for `run_and_stamp` tests where POSIX `true` is unavailable on Windows.
+pub fn stamp_ok_cmd() -> Vec<String> {
+    if cfg!(windows) {
+        vec!["git".to_string(), "--version".to_string()]
+    } else {
+        vec!["true".to_string()]
+    }
 }

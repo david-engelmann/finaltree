@@ -5,6 +5,9 @@
 //! extended attribute operation and the crate carrying no
 //! dependency it could borrow.
 
+// Metadata pins rely on Unix inodes (`MetadataExt::ino`) and extended attributes.
+#![cfg(unix)]
+
 mod common;
 
 use std::os::unix::fs::MetadataExt;
@@ -54,10 +57,11 @@ fn fixed_time(secs: u64) -> SystemTime {
 /// python3 invocation and reads the value back the same way,
 /// so a machine where the attribute cannot stand fails the
 /// pin loudly at this seat and never passes it in silence.
+#[cfg(not(target_os = "macos"))]
 fn set_attribute(path: &Path, value: &str) {
-    let script = format!(
+    let script =
         "import os, sys; os.setxattr(sys.argv[1], 'user.finaltree_probe', sys.argv[2].encode())"
-    );
+            .to_string();
     let output = Command::new("python3")
         .args(["-c", &script])
         .arg(path)
@@ -68,6 +72,19 @@ fn set_attribute(path: &Path, value: &str) {
     assert_eq!(attribute_value(path), value, "the attribute reads back");
 }
 
+// macOS CPython lacks `os.setxattr`/`os.getxattr`, so use native `/usr/bin/xattr` on Darwin.
+#[cfg(target_os = "macos")]
+fn set_attribute(path: &Path, value: &str) {
+    let output = Command::new("xattr")
+        .args(["-w", "user.finaltree_probe", value])
+        .arg(path)
+        .output()
+        .expect("xattr runs");
+    assert!(output.status.success(), "the attribute stands set");
+    assert_eq!(attribute_value(path), value, "the attribute reads back");
+}
+
+#[cfg(not(target_os = "macos"))]
 fn attribute_value(path: &Path) -> String {
     let script = "import os, sys; sys.stdout.write(os.getxattr(sys.argv[1], 'user.finaltree_probe').decode())".to_string();
     let output = Command::new("python3")
@@ -77,6 +94,18 @@ fn attribute_value(path: &Path) -> String {
         .expect("python3 runs");
     assert!(output.status.success(), "the attribute reads");
     String::from_utf8(output.stdout).expect("the attribute value is text")
+}
+
+#[cfg(target_os = "macos")]
+fn attribute_value(path: &Path) -> String {
+    let output = Command::new("xattr")
+        .args(["-p", "user.finaltree_probe"])
+        .arg(path)
+        .output()
+        .expect("xattr runs");
+    assert!(output.status.success(), "the attribute reads");
+    let text = String::from_utf8(output.stdout).expect("the attribute value is text");
+    text.strip_suffix('\n').unwrap_or(&text).to_string()
 }
 
 fn inode_of(path: &Path) -> u64 {

@@ -4,6 +4,9 @@
 //! repository joined with the file protocol standing
 //! allowed in the fixture alone.
 
+// Root directory permission mode pins rely on Unix `PermissionsExt`.
+#![cfg(unix)]
+
 mod common;
 
 use std::os::unix::fs::PermissionsExt;

@@ -11,6 +11,8 @@
 
 mod common;
 
+// Unix `PermissionsExt` is required only by the executable `modes` fixture pin below.
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -39,6 +41,7 @@ fn fingerprint(root: &Path) -> Fingerprint {
     compute_fingerprint(root, &[]).expect("the tree fingerprints")
 }
 
+#[cfg(unix)]
 fn set_file_mode(path: &Path, mode: u32) {
     let mut permissions = std::fs::metadata(path)
         .expect("the path stands")
@@ -143,7 +146,8 @@ fn test_a_record_carrying_an_empty_dot_git_member_is_refused() {
 fn test_the_verify_door_refuses_a_stamped_log_carrying_an_empty_member() {
     let (scratch, root) = make_repo("door");
     let log = scratch.0.join("stamped.log");
-    let code = run_and_stamp(&root, &["true".to_string()], &log, &[]).expect("the stamp runs");
+    // Use `common::stamp_ok_cmd()` so this stamp+verify pin also runs on Windows.
+    let code = run_and_stamp(&root, &common::stamp_ok_cmd(), &log, &[]).expect("the stamp runs");
     assert_eq!(code, 0);
     let stamped = verify_stamped_log(&log, &root, None).expect("the verify runs");
     assert!(stamped.matched, "the log verifies against its own tree");
@@ -185,6 +189,7 @@ fn test_a_record_carrying_no_optional_member_reads_and_reemits_whole() {
     assert_eq!(restored.to_dict(), record, "the record re-emits as written");
 }
 
+#[cfg(unix)]
 #[test]
 fn test_a_record_carrying_members_standing_non_empty_reads_and_reemits_whole() {
     let (_scratch, root) = make_repo("standing");
@@ -305,7 +310,8 @@ fn test_a_record_carrying_an_empty_member_beside_a_stale_digest_refuses_in_the_d
 fn test_the_verify_door_refuses_a_stamped_log_carrying_an_empty_member_beside_a_stale_digest() {
     let (scratch, root) = make_repo("riderdoor");
     let log = scratch.0.join("stamped.log");
-    let code = run_and_stamp(&root, &["true".to_string()], &log, &[]).expect("the stamp runs");
+    // Use `common::stamp_ok_cmd()` so this stamp+verify pin also runs on Windows.
+    let code = run_and_stamp(&root, &common::stamp_ok_cmd(), &log, &[]).expect("the stamp runs");
     assert_eq!(code, 0);
     let stamped = verify_stamped_log(&log, &root, None).expect("the verify runs");
     assert!(stamped.matched, "the log verifies against its own tree");
