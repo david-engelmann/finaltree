@@ -18,7 +18,7 @@ mod common;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use common::{git, write_file, Scratch};
+use common::{git, pinned, write_file, Scratch};
 use finaltree::fingerprint::{compute_fingerprint, display_path};
 use finaltree::jsonvalue::JsonValue;
 use finaltree::stamping::{run_and_stamp, verify_stamped_log};
@@ -314,7 +314,8 @@ fn test_a_root_that_cannot_be_listed_refuses() {
     set_root_mode(&root, 0o111);
     // Under `RF-2`, the root listing refusal fires only where `git` readings still succeed;
     // on Darwin, `getcwd()` opens `.` with `O_RDONLY` and fails inside `git -C` on `0o111`.
-    let git_stands = std::process::Command::new("git")
+    // Run the probe under `pinned` so ambient `GIT_*` variables cannot mask `assert_refusal`.
+    let git_stands = pinned(&mut std::process::Command::new("git"))
         .arg("-C")
         .arg(&root)
         .args(["rev-parse", "--is-inside-work-tree"])

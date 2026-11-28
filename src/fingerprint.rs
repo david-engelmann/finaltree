@@ -2324,13 +2324,13 @@ fn gather_directories(
             // An entry that is not a directory standing as
             // itself, a file or a link of any standing. Every
             // directory above it holds an entry beneath it.
-            let mut ancestor = Path::new(&relative).parent();
-            while let Some(path) = ancestor {
-                if path.as_os_str().is_empty() {
+            let mut prefix = relative.as_str();
+            while let Some((parent, _)) = prefix.rsplit_once('/') {
+                if parent.is_empty() {
                     break;
                 }
-                holds_entry.insert(path.to_string_lossy().replace('\\', "/"));
-                ancestor = path.parent();
+                holds_entry.insert(parent.to_string());
+                prefix = parent;
             }
         }
     }

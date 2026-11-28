@@ -98,3 +98,21 @@ fn ambient_git_env_variables_do_not_corrupt_or_spoof_fingerprints() {
         "polluted env changed digest; stdout was:\n{stdout}"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn unix_directory_with_literal_backslash_is_not_reported_empty() {
+    let scratch = Scratch::new("portability", "unix-backslash-dir");
+    let repo = scratch.0.join("repo");
+    make_factory_repo(&repo);
+    let backslash_dir = repo.join("a\\b");
+    std::fs::create_dir_all(&backslash_dir).expect("literal backslash directory stands");
+    std::fs::write(backslash_dir.join("f.txt"), "nonempty\n").expect("child file writes");
+
+    let fp = compute_fingerprint(&repo, &[]).expect("fingerprint computes");
+    assert!(
+        fp.empty_dirs.is_empty(),
+        "non-empty directory with literal backslash must not appear in empty_dirs: {:?}",
+        fp.empty_dirs
+    );
+}
