@@ -5,6 +5,8 @@
 
 mod common;
 
+// Unix `PermissionsExt` is required only by the executable `modes` pin below.
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -127,6 +129,7 @@ fn test_an_ignored_difference_names_an_ignored_difference() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn test_an_ignored_executable_stands_in_the_modes_member() {
     let (_scratch, root) = make_repo("modes");
@@ -182,7 +185,8 @@ fn test_a_stamped_log_verifies_against_the_ignored_files_it_stamped() {
     let (scratch, root) = make_repo("stamped");
     write_file(&root, "build/out.bin", "artifact one\n");
     let log = scratch.0.join("stamped.log");
-    let code = run_and_stamp(&root, &["true".to_string()], &log, &[]).expect("the stamp runs");
+    // Use `common::stamp_ok_cmd()` so this stamp+verify pin also runs on Windows.
+    let code = run_and_stamp(&root, &common::stamp_ok_cmd(), &log, &[]).expect("the stamp runs");
     assert_eq!(code, 0);
     let result = verify_stamped_log(&log, &root, None).expect("the verify runs");
     assert!(result.matched, "the log verifies against its own tree");

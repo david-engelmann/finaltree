@@ -3,6 +3,9 @@
 //! fixtures stand as local repositories joined with the
 //! file protocol standing allowed in the fixture alone.
 
+// Special-file pins (`fifo`, Unix domain `socket`) rely on POSIX `mkfifo` and `UnixListener`.
+#![cfg(unix)]
+
 mod common;
 
 use std::path::{Path, PathBuf};

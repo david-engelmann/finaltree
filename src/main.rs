@@ -603,8 +603,16 @@ fn run() -> Outcome {
     }
 }
 
+const WORKER_STACK_BYTES: usize = 64 * 1024 * 1024;
+
 fn main() -> ExitCode {
-    match run() {
+    let outcome = std::thread::Builder::new()
+        .stack_size(WORKER_STACK_BYTES)
+        .spawn(run)
+        .expect("the worker thread spawns")
+        .join()
+        .expect("the worker thread finishes");
+    match outcome {
         Outcome::Done(code) => ExitCode::from(u8::try_from(code).unwrap_or(2)),
         Outcome::Help(line) => {
             print!("{line}");

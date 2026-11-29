@@ -271,7 +271,8 @@ fn test_a_record_carrying_the_same_submodule_twice_is_refused() {
 fn test_a_stamped_log_verifies_against_the_submodule_tree_it_stamped() {
     let (scratch, main, _source) = make_submodule_repo("stamped");
     let log = scratch.0.join("stamped.log");
-    let code = run_and_stamp(&main, &["true".to_string()], &log, &[]).expect("the stamp runs");
+    // Use `common::stamp_ok_cmd()` so this stamp+verify pin also runs on Windows.
+    let code = run_and_stamp(&main, &common::stamp_ok_cmd(), &log, &[]).expect("the stamp runs");
     assert_eq!(code, 0);
     let result = verify_stamped_log(&log, &main, None).expect("the verify runs");
     assert!(result.matched, "the log verifies against its own tree");
@@ -289,6 +290,8 @@ fn test_a_checked_out_submodule_with_an_unborn_head_refuses_the_whole_computatio
     );
 }
 
+// POSIX dangling symlink fixture (`std::os::unix::fs::symlink`).
+#[cfg(unix)]
 #[test]
 fn test_a_submodule_whose_dot_git_stands_but_reads_nowhere_stands_as_no_checkout() {
     // The dot git file carrying garbage the git reading refuses,
@@ -396,6 +399,8 @@ fn test_a_corrupt_index_inside_a_checked_out_submodule_refuses_the_whole_computa
     }
 }
 
+// POSIX symlink fixture for Slice 20 (`CK-2` and `CK-6`).
+#[cfg(unix)]
 #[test]
 fn test_a_submodule_reached_through_a_symlink_stands_checked_out() {
     let (_scratch, main, _source) = make_submodule_repo("symlinkpath");
@@ -405,15 +410,23 @@ fn test_a_submodule_reached_through_a_symlink_stands_checked_out() {
     // The top level reading at the path through the symlink stands
     // whole, the checkout test standing passed at its own seat,
     // while the whole computation refuses at the git status
-    // reading it runs over the tree, which admits no submodule
-    // path standing as a symbolic link, so no record stands
-    // produced at this shape at all.
+    // reading it runs over the tree where git rejects symlinked
+    // submodule paths (Git 2.45.1+ CVE-2024-32002), and on older
+    // git versions where status succeeds `CK-2` records the
+    // canonicalized checkout identity directly.
     assert!(common::git_succeeds(
         &sub,
         &["rev-parse", "--show-toplevel"]
     ));
-    assert!(
-        compute_fingerprint(&main, &[]).is_err(),
-        "a submodule reached through a symlink refuses the whole computation"
-    );
+    if !common::git_succeeds(&main, &["status", "--porcelain=v1"]) {
+        assert!(
+            compute_fingerprint(&main, &[]).is_err(),
+            "a submodule reached through a symlink refuses the whole computation"
+        );
+    } else {
+        let record = fingerprint(&main);
+        assert_eq!(record.submodules.len(), 1);
+        assert_ne!(record.submodules[0].head, JsonValue::Null);
+        assert_ne!(record.submodules[0].digest, JsonValue::Null);
+    }
 }

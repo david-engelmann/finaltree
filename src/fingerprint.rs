@@ -11,6 +11,7 @@
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
+#[cfg(unix)]
 use std::os::unix::ffi::OsStringExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -642,7 +643,7 @@ fn sort_raw(entries: &mut [JsonValue], fields: &[&str]) -> Option<()> {
 /// values. Nothing comes back when a pair the ordering
 /// cannot compare decides the order, where the Python
 /// reading stops uncaught.
-pub(crate) fn sort_values(values: &mut Vec<JsonValue>) -> Option<()> {
+pub(crate) fn sort_values(values: &mut [JsonValue]) -> Option<()> {
     let mut incomparable = false;
     values.sort_by(|a, b| match py_value_cmp(a, b) {
         Some(ordering) => ordering,
@@ -661,7 +662,7 @@ pub(crate) fn sort_values(values: &mut Vec<JsonValue>) -> Option<()> {
 /// Sort pairs under the Python ordering, first member then
 /// second, as the tuple ordering of the dirty reading runs.
 /// Nothing comes back on the same condition as sort_values.
-pub(crate) fn sort_pairs(pairs: &mut Vec<(JsonValue, JsonValue)>) -> Option<()> {
+pub(crate) fn sort_pairs(pairs: &mut [(JsonValue, JsonValue)]) -> Option<()> {
     let mut incomparable = false;
     pairs.sort_by(|a, b| {
         match py_value_cmp(&a.0, &b.0) {
@@ -689,6 +690,7 @@ pub(crate) fn sort_pairs(pairs: &mut Vec<(JsonValue, JsonValue)>) -> Option<()> 
 
 /// The members payload over the values as written, the record
 /// the digest of a record read back is computed over.
+#[allow(clippy::too_many_arguments)]
 fn raw_payload(
     commit: &JsonValue,
     tracked: &[JsonValue],
@@ -1515,13 +1517,47 @@ fn member_untracked(entry: &JsonValue) -> UntrackedFile {
     }
 }
 
-fn git_output(root: &Path, args: &[&str]) -> Result<Vec<u8>, FinaltreeError> {
-    let output = Command::new("git")
+fn git_in(root: &Path) -> Command {
+    let mut command = Command::new("git");
+    command
         .arg("-C")
         .arg(root)
-        .args(args)
-        .stdin(Stdio::null())
-        .output();
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_OBJECT_DIRECTORY")
+        .env_remove("GIT_ALTERNATE_OBJECT_DIRECTORIES")
+        .env_remove("GIT_COMMON_DIR")
+        .env_remove("GIT_NAMESPACE")
+        .env_remove("GIT_PREFIX");
+    command
+}
+
+fn path_from_git_bytes(bytes: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    {
+        PathBuf::from(std::ffi::OsString::from_vec(bytes.to_vec()))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
+    }
+}
+
+fn relative_path_bytes(stripped: &Path) -> Vec<u8> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        stripped.as_os_str().as_bytes().to_vec()
+    }
+    #[cfg(not(unix))]
+    {
+        stripped.to_string_lossy().replace('\\', "/").into_bytes()
+    }
+}
+
+fn git_output(root: &Path, args: &[&str]) -> Result<Vec<u8>, FinaltreeError> {
+    let output = git_in(root).args(args).stdin(Stdio::null()).output();
     match output {
         Ok(output) if output.status.success() => Ok(output.stdout),
         Ok(output) => {
@@ -1561,8 +1597,8 @@ fn require_utf8_path(relative: &[u8]) -> Result<String, FinaltreeError> {
 }
 
 fn blob_hash(root: &Path, relative: &str, input: Option<&[u8]>) -> Result<String, FinaltreeError> {
-    let mut command = Command::new("git");
-    command.arg("-C").arg(root).arg("hash-object");
+    let mut command = git_in(root);
+    command.arg("hash-object");
     match input {
         Some(_) => {
             command.arg("--stdin");
@@ -1701,13 +1737,7 @@ fn directory_refusal(root: &Path, dir: &Path) -> FinaltreeError {
     if stripped.as_os_str().is_empty() {
         return FinaltreeError::new(format!("the tree at {} cannot be read", display_path(root)));
     }
-    #[cfg(unix)]
-    let relative_bytes = {
-        use std::os::unix::ffi::OsStrExt;
-        stripped.as_os_str().as_bytes().to_vec()
-    };
-    #[cfg(not(unix))]
-    let relative_bytes = stripped.to_string_lossy().into_owned().into_bytes();
+    let relative_bytes = relative_path_bytes(stripped);
     match require_utf8_path(&relative_bytes) {
         Ok(relative) => FinaltreeError::new(format!("the directory at {relative} cannot be read")),
         Err(error) => error,
@@ -1771,23 +1801,8 @@ fn walk_dir(
         };
         #[cfg(not(unix))]
         let relative_path = PathBuf::from(dir).join(String::from_utf8_lossy(name).into_owned());
-        #[cfg(unix)]
-        let relative_bytes = {
-            use std::os::unix::ffi::OsStrExt;
-            relative_path
-                .strip_prefix(root)
-                .unwrap_or(&relative_path)
-                .as_os_str()
-                .as_bytes()
-                .to_vec()
-        };
-        #[cfg(not(unix))]
-        let relative_bytes = relative_path
-            .strip_prefix(root)
-            .unwrap_or(&relative_path)
-            .to_string_lossy()
-            .into_owned()
-            .into_bytes();
+        let relative_bytes =
+            relative_path_bytes(relative_path.strip_prefix(root).unwrap_or(&relative_path));
         let relative = require_utf8_path(&relative_bytes)?;
         // A special file standing under a declared pattern is
         // passed by as a directory standing as itself is passed
@@ -1962,13 +1977,7 @@ fn gather_embedded(
             Ok(stripped) => stripped,
             Err(_) => continue,
         };
-        #[cfg(unix)]
-        let relative_bytes = {
-            use std::os::unix::ffi::OsStrExt;
-            stripped.as_os_str().as_bytes().to_vec()
-        };
-        #[cfg(not(unix))]
-        let relative_bytes = stripped.to_string_lossy().into_owned().into_bytes();
+        let relative_bytes = relative_path_bytes(stripped);
         let relative = require_utf8_path(&relative_bytes)?;
         // A gitlink path is neither named nor descended
         // into, its checkout standing in the submodules
@@ -1980,8 +1989,7 @@ fn gather_embedded(
             let top = git_output(&full, &["rev-parse", "--show-toplevel"]).ok();
             let itself = match top {
                 Some(bytes) => {
-                    let top_path =
-                        PathBuf::from(std::ffi::OsString::from_vec(bytes.trim_ascii().to_vec()));
+                    let top_path = path_from_git_bytes(bytes.trim_ascii());
                     std::fs::canonicalize(&top_path).ok() == std::fs::canonicalize(&full).ok()
                 }
                 None => false,
@@ -2011,8 +2019,7 @@ fn submodule_entries(root: &Path) -> Result<Vec<SubmoduleEntry>, FinaltreeError>
             let top = git_output(&full, &["rev-parse", "--show-toplevel"]).ok();
             match top {
                 Some(bytes) => {
-                    let top_path =
-                        PathBuf::from(std::ffi::OsString::from_vec(bytes.trim_ascii().to_vec()));
+                    let top_path = path_from_git_bytes(bytes.trim_ascii());
                     std::fs::canonicalize(&top_path).ok() == std::fs::canonicalize(&full).ok()
                 }
                 None => false,
@@ -2100,9 +2107,7 @@ pub fn compute_fingerprint_tokens(
             display_path(root)
         )));
     }
-    let inside = Command::new("git")
-        .arg("-C")
-        .arg(root)
+    let inside = git_in(root)
         .args(["rev-parse", "--is-inside-work-tree"])
         .stdin(Stdio::null())
         .output();
@@ -2123,7 +2128,7 @@ pub fn compute_fingerprint_tokens(
     // tree that stands at its top level.
     let top_bytes = git_output(root, &["rev-parse", "--show-toplevel"])?;
     let top_bytes = top_bytes.trim_ascii();
-    let top_path = PathBuf::from(std::ffi::OsString::from_vec(top_bytes.to_vec()));
+    let top_path = path_from_git_bytes(top_bytes);
     let resolved_top = std::fs::canonicalize(&top_path).ok();
     let resolved_root = std::fs::canonicalize(root).ok();
     if resolved_top != resolved_root {
@@ -2303,13 +2308,7 @@ fn gather_directories(
             Ok(stripped) => stripped,
             Err(_) => continue,
         };
-        #[cfg(unix)]
-        let relative_bytes = {
-            use std::os::unix::ffi::OsStrExt;
-            stripped.as_os_str().as_bytes().to_vec()
-        };
-        #[cfg(not(unix))]
-        let relative_bytes = stripped.to_string_lossy().into_owned().into_bytes();
+        let relative_bytes = relative_path_bytes(stripped);
         let relative = require_utf8_path(&relative_bytes)?;
         if file_type.is_dir() {
             // A directory standing as itself. A gitlink path is
@@ -2325,13 +2324,13 @@ fn gather_directories(
             // An entry that is not a directory standing as
             // itself, a file or a link of any standing. Every
             // directory above it holds an entry beneath it.
-            let mut ancestor = Path::new(&relative).parent();
-            while let Some(path) = ancestor {
-                if path.as_os_str().is_empty() {
+            let mut prefix = relative.as_str();
+            while let Some((parent, _)) = prefix.rsplit_once('/') {
+                if parent.is_empty() {
                     break;
                 }
-                holds_entry.insert(path.to_string_lossy().into_owned());
-                ancestor = path.parent();
+                holds_entry.insert(parent.to_string());
+                prefix = parent;
             }
         }
     }
@@ -2413,6 +2412,7 @@ fn directory_modes(
     Ok(out)
 }
 
+#[cfg_attr(not(unix), allow(clippy::only_used_in_recursion))]
 fn gather_dir_modes(
     root: &Path,
     dir: &Path,
@@ -2440,13 +2440,7 @@ fn gather_dir_modes(
             Ok(stripped) => stripped,
             Err(_) => continue,
         };
-        #[cfg(unix)]
-        let relative_bytes = {
-            use std::os::unix::ffi::OsStrExt;
-            stripped.as_os_str().as_bytes().to_vec()
-        };
-        #[cfg(not(unix))]
-        let relative_bytes = stripped.to_string_lossy().into_owned().into_bytes();
+        let relative_bytes = relative_path_bytes(stripped);
         let relative = require_utf8_path(&relative_bytes)?;
         #[cfg(unix)]
         {
@@ -2505,6 +2499,7 @@ fn file_permissions(
     Ok(out)
 }
 
+#[cfg_attr(not(unix), allow(clippy::only_used_in_recursion))]
 fn gather_file_modes(
     root: &Path,
     dir: &Path,
@@ -2529,13 +2524,7 @@ fn gather_file_modes(
             Ok(stripped) => stripped,
             Err(_) => continue,
         };
-        #[cfg(unix)]
-        let relative_bytes = {
-            use std::os::unix::ffi::OsStrExt;
-            stripped.as_os_str().as_bytes().to_vec()
-        };
-        #[cfg(not(unix))]
-        let relative_bytes = stripped.to_string_lossy().into_owned().into_bytes();
+        let relative_bytes = relative_path_bytes(stripped);
         let relative = require_utf8_path(&relative_bytes)?;
         if file_type.is_dir() {
             // A directory standing as itself. A gitlink path is
@@ -2597,6 +2586,7 @@ fn special_files(
     Ok(out)
 }
 
+#[cfg_attr(not(unix), allow(clippy::only_used_in_recursion))]
 fn gather_special(
     root: &Path,
     dir: &Path,
@@ -2621,13 +2611,7 @@ fn gather_special(
             Ok(stripped) => stripped,
             Err(_) => continue,
         };
-        #[cfg(unix)]
-        let relative_bytes = {
-            use std::os::unix::ffi::OsStrExt;
-            stripped.as_os_str().as_bytes().to_vec()
-        };
-        #[cfg(not(unix))]
-        let relative_bytes = stripped.to_string_lossy().into_owned().into_bytes();
+        let relative_bytes = relative_path_bytes(stripped);
         let relative = require_utf8_path(&relative_bytes)?;
         if file_type.is_dir() {
             // A directory standing as itself. A gitlink path is
@@ -2643,9 +2627,9 @@ fn gather_special(
             continue;
         }
         #[cfg(unix)]
-        let kind = {
+        {
             use std::os::unix::fs::FileTypeExt;
-            if file_type.is_fifo() {
+            let kind = if file_type.is_fifo() {
                 "fifo"
             } else if file_type.is_socket() {
                 "socket"
@@ -2655,15 +2639,12 @@ fn gather_special(
                 "character device"
             } else {
                 continue;
-            }
-        };
-        #[cfg(not(unix))]
-        continue;
-        #[cfg(unix)]
-        out.push(SpecialFile {
-            path: JsonValue::text(relative),
-            kind: JsonValue::text(kind),
-        });
+            };
+            out.push(SpecialFile {
+                path: JsonValue::text(relative),
+                kind: JsonValue::text(kind),
+            });
+        }
     }
     Ok(())
 }
@@ -2757,13 +2738,7 @@ fn gather_dot_git(
             Ok(stripped) => stripped,
             Err(_) => continue,
         };
-        #[cfg(unix)]
-        let relative_bytes = {
-            use std::os::unix::ffi::OsStrExt;
-            stripped.as_os_str().as_bytes().to_vec()
-        };
-        #[cfg(not(unix))]
-        let relative_bytes = stripped.to_string_lossy().into_owned().into_bytes();
+        let relative_bytes = relative_path_bytes(stripped);
         let relative = require_utf8_path(&relative_bytes)?;
         if file_type.is_dir() {
             // A directory standing as itself, a folder named

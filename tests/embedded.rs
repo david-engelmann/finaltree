@@ -577,7 +577,8 @@ fn test_a_dirty_embedded_repository_names_an_embedded_content_difference() {
 fn test_a_stamped_log_verifies_against_the_embedded_tree_it_stamped() {
     let (scratch, main) = make_tree_with_embedded("stamped-log");
     let log = scratch.0.join("stamped.log");
-    let code = run_and_stamp(&main, &["true".to_string()], &log, &[]).expect("the stamp runs");
+    // Use `common::stamp_ok_cmd()` so this stamp+verify pin also runs on Windows.
+    let code = run_and_stamp(&main, &common::stamp_ok_cmd(), &log, &[]).expect("the stamp runs");
     assert_eq!(code, 0);
     let result = verify_stamped_log(&log, &main, None).expect("the verify runs");
     assert!(result.matched, "the log verifies against its own tree");
@@ -733,6 +734,8 @@ fn test_an_interior_change_in_a_null_form_repository_names_no_embedded_differenc
 /// fixture steps the pins of this slice add, the mode
 /// step and the fifo step standing in no helper of
 /// this file before this slice.
+// Unix mode and FIFO helpers and pins (`modes`, `file_modes`, `dir_modes`, `special`).
+#[cfg(unix)]
 fn set_mode(path: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
     let mut permissions = fs::metadata(path).expect("the path stands").permissions();
@@ -742,6 +745,7 @@ fn set_mode(path: &Path, mode: u32) {
 
 /// Stand a fifo at a fixture path, the second of the
 /// two fixture steps the pins of this slice add.
+#[cfg(unix)]
 fn make_fifo(root: &Path, relative: &str) {
     let full = root.join(relative);
     if let Some(parent) = full.parent() {
@@ -804,6 +808,7 @@ fn test_a_declared_pattern_reaches_no_file_inside_an_embedded_repository() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn test_files_inside_an_embedded_repository_stand_in_neither_the_modes_nor_the_file_modes_member() {
     let (_scratch, main) = make_tree_with_embedded("interior-modes");
@@ -862,6 +867,7 @@ fn test_an_empty_directory_inside_an_embedded_repository_stands_in_no_member() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn test_a_special_file_inside_an_embedded_repository_stands_in_no_member() {
     let (_scratch, main) = make_tree_with_embedded("interior-special");
@@ -880,6 +886,7 @@ fn test_a_special_file_inside_an_embedded_repository_stands_in_no_member() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn test_the_boundary_directory_of_an_embedded_repository_binds_its_mode_in_the_dir_modes_member() {
     let (_scratch, main) = make_tree_with_embedded("boundary-mode");

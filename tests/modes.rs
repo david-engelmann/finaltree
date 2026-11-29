@@ -3,6 +3,9 @@
 //! stands as a local repository joined with the file
 //! protocol standing allowed in the fixture alone.
 
+// Untracked/generated executable and symlink mode pins rely on Unix `PermissionsExt` and symlinks.
+#![cfg(unix)]
+
 mod common;
 
 use std::os::unix::fs::PermissionsExt;

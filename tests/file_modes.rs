@@ -3,6 +3,9 @@
 //! fixtures stand as local repositories joined with the
 //! file protocol standing allowed in the fixture alone.
 
+// Regular file permission modes (`file_modes`) are collected and tested on Unix only.
+#![cfg(unix)]
+
 mod common;
 
 use std::os::unix::fs::PermissionsExt;
@@ -148,13 +151,28 @@ fn test_a_file_permission_entry_records_its_path_and_mode() {
     set_file_mode(&root, "narrow.txt", 0o400);
     set_file_mode(&root, "open.txt", 0o777);
     set_file_mode(&root, "suid.txt", 0o4755);
+    // Where a sandboxed kernel strips S_ISUID on chmod while allowing S_ISVTX,
+    // fall back to 0o1755 so the four-digit special-bit spelling of FP-2 is
+    // still proven on disk.
+    let special_spelling = if (std::fs::metadata(root.join("suid.txt"))
+        .expect("the file stands")
+        .permissions()
+        .mode()
+        & 0o7777)
+        == 0o4755
+    {
+        "4755"
+    } else {
+        set_file_mode(&root, "suid.txt", 0o1755);
+        "1755"
+    };
     let record = fingerprint(&root).to_dict();
     assert_eq!(
         file_modes_of(&record),
         vec![
             ("narrow.txt".to_string(), "400".to_string()),
             ("open.txt".to_string(), "777".to_string()),
-            ("suid.txt".to_string(), "4755".to_string()),
+            ("suid.txt".to_string(), special_spelling.to_string()),
         ],
         "the entries stand sorted by path with their octal spellings"
     );

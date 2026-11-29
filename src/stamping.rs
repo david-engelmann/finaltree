@@ -404,7 +404,7 @@ pub fn run_and_stamp_tokens(
 /// Group member entries by their path value, in the order
 /// the paths first stand, as the dictionary building of the
 /// Python comparison groups them.
-fn group_tracked<'a>(entries: &'a [TrackedFile]) -> Vec<(&'a JsonValue, Vec<&'a TrackedFile>)> {
+fn group_tracked(entries: &[TrackedFile]) -> Vec<(&JsonValue, Vec<&TrackedFile>)> {
     let mut groups: Vec<(&JsonValue, Vec<&TrackedFile>)> = Vec::new();
     for entry in entries {
         match groups
@@ -418,7 +418,7 @@ fn group_tracked<'a>(entries: &'a [TrackedFile]) -> Vec<(&'a JsonValue, Vec<&'a 
     groups
 }
 
-fn group_generated<'a>(entries: &'a [GeneratedFile]) -> Vec<(&'a JsonValue, &'a JsonValue)> {
+fn group_generated(entries: &[GeneratedFile]) -> Vec<(&JsonValue, &JsonValue)> {
     let mut groups: Vec<(&JsonValue, &JsonValue)> = Vec::new();
     for entry in entries {
         match groups
@@ -432,7 +432,7 @@ fn group_generated<'a>(entries: &'a [GeneratedFile]) -> Vec<(&'a JsonValue, &'a 
     groups
 }
 
-fn group_ignored<'a>(entries: &'a [IgnoredFile]) -> Vec<(&'a JsonValue, &'a JsonValue)> {
+fn group_ignored(entries: &[IgnoredFile]) -> Vec<(&JsonValue, &JsonValue)> {
     let mut groups: Vec<(&JsonValue, &JsonValue)> = Vec::new();
     for entry in entries {
         match groups
@@ -446,7 +446,7 @@ fn group_ignored<'a>(entries: &'a [IgnoredFile]) -> Vec<(&'a JsonValue, &'a Json
     groups
 }
 
-fn group_dot_git<'a>(entries: &'a [DotGitFile]) -> Vec<(&'a JsonValue, &'a JsonValue)> {
+fn group_dot_git(entries: &[DotGitFile]) -> Vec<(&JsonValue, &JsonValue)> {
     let mut groups: Vec<(&JsonValue, &JsonValue)> = Vec::new();
     for entry in entries {
         match groups
@@ -460,7 +460,7 @@ fn group_dot_git<'a>(entries: &'a [DotGitFile]) -> Vec<(&'a JsonValue, &'a JsonV
     groups
 }
 
-fn group_untracked<'a>(entries: &'a [UntrackedFile]) -> Vec<(&'a JsonValue, &'a JsonValue)> {
+fn group_untracked(entries: &[UntrackedFile]) -> Vec<(&JsonValue, &JsonValue)> {
     let mut groups: Vec<(&JsonValue, &JsonValue)> = Vec::new();
     for entry in entries {
         match groups

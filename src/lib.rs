@@ -1,10 +1,17 @@
-//! finaltree. Provenance for gate results.
+//! Finaltree computes provenance fingerprints for Git working trees
+//! and binds gate command output to the exact tree under test.
 //!
-//! Fingerprints the exact tree a gate ran on and binds that
-//! fingerprint to the evidence the gate reports. The crate is
-//! the Rust port of the Python package of the same name, slice 1
-//! covering the fingerprint reading, the record and its digest,
-//! the stamped log, and stamping and verification end to end.
+//! `compute_fingerprint` and `compute_fingerprint_tokens` inspect a
+//! local working tree through Git and filesystem walks, capturing the
+//! `HEAD` commit, tracked working-tree and index blobs, dirty states,
+//! untracked files, declared generated artifacts, submodules,
+//! embedded repositories, executable and non-plain file or directory
+//! modes, ignored files, empty directories, special files, and nested
+//! `.git` entries under a canonical `finaltree-fingerprint/1` SHA-256
+//! digest. `run_and_stamp` and `verify_stamped_log` bind gate command
+//! arguments, exit codes, and prefixed output lines under an
+//! `evidence-digest` and name every tree difference against a merge
+//! candidate.
 
 pub mod errors;
 pub mod fingerprint;
@@ -17,8 +24,9 @@ pub mod stamping;
 
 pub use errors::FinaltreeError;
 pub use fingerprint::{
-    compute_fingerprint, compute_fingerprint_tokens, DirtyFile, EmbeddedEntry, Fingerprint,
-    GeneratedFile, IgnoredFile, SubmoduleEntry, TrackedFile, UntrackedFile, FORMAT,
+    compute_fingerprint, compute_fingerprint_tokens, DirModeEntry, DirtyFile, DotGitFile,
+    EmbeddedEntry, FileModeEntry, Fingerprint, GeneratedFile, IgnoredFile, ModeEntry, SpecialFile,
+    SubmoduleEntry, TrackedFile, UntrackedFile, FORMAT,
 };
 pub use stamping::{
     compare_fingerprints, read_stamped_log, run_and_stamp, run_and_stamp_tokens,

@@ -10,12 +10,15 @@
 //! repository joined with the file protocol standing
 //! allowed in the fixture alone.
 
+// Directory `chmod` listing locks (`0o000`/`0o111`/`0o444`) rely on POSIX permission bits.
+#![cfg(unix)]
+
 mod common;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-use common::{git, write_file, Scratch};
+use common::{git, pinned, write_file, Scratch};
 use finaltree::fingerprint::{compute_fingerprint, display_path};
 use finaltree::jsonvalue::JsonValue;
 use finaltree::stamping::{run_and_stamp, verify_stamped_log};
@@ -309,7 +312,17 @@ fn test_a_root_that_cannot_be_listed_refuses() {
     let (_scratch, root) = make_repo("rootcall");
     write_file(&root, "loose.txt", "loose\n");
     set_root_mode(&root, 0o111);
-    if cannot_list(&root) {
+    // Under `RF-2`, the root listing refusal fires only where `git` readings still succeed;
+    // on Darwin, `getcwd()` opens `.` with `O_RDONLY` and fails inside `git -C` on `0o111`.
+    // Run the probe under `pinned` so ambient `GIT_*` variables cannot mask `assert_refusal`.
+    let git_stands = pinned(&mut std::process::Command::new("git"))
+        .arg("-C")
+        .arg(&root)
+        .args(["rev-parse", "--is-inside-work-tree"])
+        .output()
+        .map(|out| out.status.success())
+        .unwrap_or(false);
+    if cannot_list(&root) && git_stands {
         let expected = format!("the tree at {} cannot be read", display_path(&root));
         assert_refusal(&root, &[], &expected);
     }

@@ -98,6 +98,8 @@ fn test_an_empty_dirs_entry_records_the_chain_of_paths() {
     );
 }
 
+// POSIX symlink fixture; Windows requires elevated privileges or Developer Mode for symlinks.
+#[cfg(unix)]
 #[test]
 fn test_a_directory_holding_a_symlink_is_not_empty() {
     let (_scratch, root) = make_repo("symlink");
@@ -169,7 +171,8 @@ fn test_a_stamped_log_verifies_against_the_empty_directories_it_stamped() {
     let (scratch, root) = make_repo("stamped");
     make_dir(&root, "hollow");
     let log = scratch.0.join("stamped.log");
-    let code = run_and_stamp(&root, &["true".to_string()], &log, &[]).expect("the stamp runs");
+    // Use `common::stamp_ok_cmd()` so this stamp+verify pin also runs on Windows.
+    let code = run_and_stamp(&root, &common::stamp_ok_cmd(), &log, &[]).expect("the stamp runs");
     assert_eq!(code, 0);
     let result = verify_stamped_log(&log, &root, None).expect("the verify runs");
     assert!(result.matched, "the log verifies against its own tree");

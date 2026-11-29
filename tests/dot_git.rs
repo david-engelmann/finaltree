@@ -4,6 +4,9 @@
 //! repository joined with the file protocol standing
 //! allowed in the fixture alone.
 
+// Nested `.git` permission, symlink, and FIFO pins rely on Unix `PermissionsExt` and `mkfifo`.
+#![cfg(unix)]
+
 mod common;
 
 use std::os::unix::fs::PermissionsExt;

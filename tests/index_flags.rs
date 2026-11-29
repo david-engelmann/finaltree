@@ -221,7 +221,8 @@ fn test_the_two_flag_standings_verify_as_one_standing() {
         "the plain parting names the one dirty difference"
     );
     let log = scratch.0.join("stamped.log");
-    let code = run_and_stamp(&root, &["true".to_string()], &log, &[]).expect("the stamp runs");
+    // Use `common::stamp_ok_cmd()` so this stamp+verify pin also runs on Windows.
+    let code = run_and_stamp(&root, &common::stamp_ok_cmd(), &log, &[]).expect("the stamp runs");
     assert_eq!(code, 0, "the stamped command stands run");
     git(&root, &["update-index", "--no-skip-worktree", "a.txt"]);
     set_flag(&root, "--assume-unchanged", "a.txt", 'h');

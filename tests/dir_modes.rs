@@ -3,6 +3,9 @@
 //! fixtures stand as local repositories joined with the
 //! file protocol standing allowed in the fixture alone.
 
+// Directory permission modes (`dir_modes`) are collected and tested on Unix only.
+#![cfg(unix)]
+
 mod common;
 
 use std::os::unix::fs::PermissionsExt;
