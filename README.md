@@ -72,6 +72,14 @@ CARGO_TARGET_DIR=/tmp/gate-target finaltree stamp . --log /tmp/gate.stamped.log 
 finaltree verify /tmp/gate.stamped.log . && grep -qx 'exit-code 0' /tmp/gate.stamped.log
 ```
 
+The stamp run prints nothing of its own. The gate output goes into the log. The verify run prints its answer.
+
+```text
+match
+```
+
+A stamped log opens with the fingerprint, the command, and the exit code, then prefixes every output line with the fingerprint digest. The log below is the captured one from the stamp and verify example in [`examples/stamp-and-verify`](https://github.com/david-engelmann/finaltree/tree/main/examples/stamp-and-verify), which stamps `sh gate.sh` on a small synthetic tree.
+
 ```text
 finaltree-stamped-log/1
 fingerprint ea30bdcfcff91b034c09dde045eed59ea966b810900a27e3a3f2f359494dafb8
@@ -86,6 +94,16 @@ end-output
 ```
 
 If any tracked file, staged index entry, untracked file, executable or symlink mode, declared `--generated` artifact, or submodule changes after stamping, `finaltree verify` exits `1` with `mismatch` and names every differing member.
+
+## Scope
+
+| Finaltree does | Finaltree does not |
+| --- | --- |
+| Fingerprint the HEAD commit, tracked and staged content, untracked files, file modes, submodules, and declared generated artifacts under one SHA-256 digest | Fingerprint ignored files that match no declared `--generated` pattern |
+| Run a gate command and prefix every output line with the fingerprint digest | Judge whether the gate passed, beyond recording its exit code |
+| Verify a stamped log against a candidate tree and name every member that differs | Ask whether a required check ran, which is deadgate, or what files it read, which is blindgate |
+| Refuse a stamped log that arrives short of one of its claims | Sandbox the build or make it hermetic |
+| Work on the local tree with local `git` | Make network calls |
 
 ## Examples
 
