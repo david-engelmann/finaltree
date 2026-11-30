@@ -78,7 +78,7 @@ The stamp run prints nothing of its own. The gate output goes into the log. The 
 match
 ```
 
-A stamped log opens with the fingerprint, the command, and the exit code, then prefixes every output line with the fingerprint digest. The log below is the captured one from the stamp and verify example in [`examples/stamp-and-verify`](https://github.com/david-engelmann/finaltree/tree/main/examples/stamp-and-verify), which stamps `sh gate.sh` on a small synthetic tree.
+A stamped log opens with the fingerprint, the command, and the exit code, then prefixes every output line with the fingerprint digest. The log below is an excerpt of the captured log from the stamp and verify example in [`examples/stamp-and-verify`](https://github.com/david-engelmann/finaltree/tree/main/examples/stamp-and-verify), which stamps `sh gate.sh` on a small synthetic tree. The `fingerprint-json` line is cut short with `...`, and the full line is in `stamped.log`.
 
 ```text
 finaltree-stamped-log/1
