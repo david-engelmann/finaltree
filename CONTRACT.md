@@ -4,7 +4,7 @@ This contract is the executable spec for finaltree. Every obligation below maps 
 
 ## The boundary
 
-Finaltree asks what a gate ran on. Deadgate asks whether it ran, and blindgate asks what it read. Finaltree fingerprints the exact tree a gate ran on, binds that fingerprint to the evidence the gate reports, and verifies the fingerprint against a candidate tree before a verdict from the gate is trusted.
+Finaltree asks what a gate ran on. Stillgate asks whether it ran, and blindgate asks what it read. Finaltree fingerprints the exact tree a gate ran on, binds that fingerprint to the evidence the gate reports, and verifies the fingerprint against a candidate tree before a verdict from the gate is trusted.
 
 ## Probe findings
 
