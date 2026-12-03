@@ -55,6 +55,6 @@ Verify claims from the thing itself. A result is read from the file on disk, the
 ## Repo annex
 This annex is finaltree's alone. The canonical part above this repo's annex is never edited here.
 
-Finaltree asks what a gate ran on. Deadgate asks whether it ran, and blindgate asks what it read. Finaltree fingerprints the exact tree a gate ran on and binds that fingerprint to the evidence the gate reports.
+Finaltree asks what a gate ran on. Stillgate asks whether it ran, and blindgate asks what it read. Finaltree fingerprints the exact tree a gate ran on and binds that fingerprint to the evidence the gate reports.
 
 Fingerprints are computed from a local working tree with git only. Fixtures are synthetic repos built in the tests, and nothing in this repo touches the network. The local gate is cargo test. The closed round count stands in the README and moves only at a closure.

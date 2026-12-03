@@ -12,6 +12,20 @@
 //! arguments, exit codes, and prefixed output lines under an
 //! `evidence-digest` and name every tree difference against a merge
 //! candidate.
+//!
+//! The command line is the usual door. [`compute_fingerprint`]
+//! fingerprints a local tree, [`run_and_stamp`] runs a gate command
+//! and writes a stamped log, and [`verify_stamped_log`] answers match
+//! or mismatch against a candidate tree. Worked command-line examples
+//! with captured output stand in the `examples` folder of the
+//! repository.
+//!
+//! `finaltree verify` prints `match` and exits 0 when the tree is
+//! unchanged:
+//!
+//! ```text
+//! match
+//! ```
 
 pub mod errors;
 pub mod fingerprint;

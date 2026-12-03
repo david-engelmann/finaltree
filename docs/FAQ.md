@@ -19,3 +19,7 @@ When `stamp` runs with `--generated 'build/*'`, the declared patterns are record
 ## Does Finaltree modify my Git index or working tree?
 
 Finaltree's Git inspection operations never stage, commit, reset, or delete files in `ROOT`. On `stamp`, Finaltree writes the stamped log to `--log PATH` (which should live outside `ROOT`) and runs the caller-supplied gate command with `ROOT` as its working directory.
+
+## Where are the worked examples?
+
+The [examples folder](https://github.com/david-engelmann/finaltree/tree/main/examples) holds two worked trees with scripts and captured output. One fingerprints a dirty tree. The other stamps a gate script and records both a `match` and a `mismatch` verify run. `finaltree verify` prints `match` and exits `0` when the tree is unchanged.

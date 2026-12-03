@@ -2081,6 +2081,10 @@ fn embedded_entries(
     Ok(out)
 }
 
+/// Compute the fingerprint of a working tree, translating each
+/// declared generated pattern from text before the token reading.
+/// Library callers who already hold pattern tokens should use
+/// [`compute_fingerprint_tokens`].
 pub fn compute_fingerprint(
     root: &Path,
     generated_patterns: &[String],

@@ -40,7 +40,7 @@ Provenance for gate results, fingerprinting the exact tree under test, commit, d
 
 ## What this is
 
-Gate results get quoted from logs inherited from a superseded tree, and counts get reported from builds that never included the final commit, a failure careful teams currently defend against by checking log provenance by hand. Finaltree makes that rule a tool. It fingerprints the exact tree a gate ran on and binds the fingerprint to everything the gate reports, so a verdict can always be traced to the code it was measured on. The boundary with its siblings is one sentence. Finaltree asks what it ran on, where deadgate asks whether it ran and blindgate asks what it read.
+Gate results get quoted from logs inherited from a superseded tree, and counts get reported from builds that never included the final commit, a failure careful teams currently defend against by checking log provenance by hand. Finaltree makes that rule a tool. It fingerprints the exact tree a gate ran on and binds the fingerprint to everything the gate reports, so a verdict can always be traced to the code it was measured on. The boundary with its siblings is one sentence. Finaltree asks what it ran on, where stillgate asks whether it ran and blindgate asks what it read.
 
 <p align="center">
   <picture>
@@ -72,6 +72,14 @@ CARGO_TARGET_DIR=/tmp/gate-target finaltree stamp . --log /tmp/gate.stamped.log 
 finaltree verify /tmp/gate.stamped.log . && grep -qx 'exit-code 0' /tmp/gate.stamped.log
 ```
 
+The stamp run prints nothing of its own. The gate output goes into the log. The verify run prints its answer.
+
+```text
+match
+```
+
+A stamped log opens with the fingerprint, the command, and the exit code, then prefixes every output line with the fingerprint digest. The log below is an excerpt of the captured log from the stamp and verify example in [`examples/stamp-and-verify`](https://github.com/david-engelmann/finaltree/tree/main/examples/stamp-and-verify), which stamps `sh gate.sh` on a small synthetic tree. The `fingerprint-json` line is cut short with `...`, and the full line is in `stamped.log`.
+
 ```text
 finaltree-stamped-log/1
 fingerprint ea30bdcfcff91b034c09dde045eed59ea966b810900a27e3a3f2f359494dafb8
@@ -86,6 +94,16 @@ end-output
 ```
 
 If any tracked file, staged index entry, untracked file, executable or symlink mode, declared `--generated` artifact, or submodule changes after stamping, `finaltree verify` exits `1` with `mismatch` and names every differing member.
+
+## Scope
+
+| Finaltree does | Finaltree does not |
+| --- | --- |
+| Fingerprint the HEAD commit, tracked and staged content, untracked files, file modes, submodules, and declared generated artifacts under one SHA-256 digest | Fingerprint ignored files that match no declared `--generated` pattern |
+| Run a gate command and prefix every output line with the fingerprint digest | Judge whether the gate passed, beyond recording its exit code |
+| Verify a stamped log against a candidate tree and name every member that differs | Ask whether a required check ran, which is stillgate, or what files it read, which is blindgate |
+| Refuse a stamped log that arrives short of one of its claims | Sandbox the build or make it hermetic |
+| Work on the local tree with local `git` | Make network calls |
 
 ## Examples
 
@@ -121,7 +139,7 @@ cargo package --locked
 
 | Tool | Question answered | Primary evidence |
 | --- | --- | --- |
-| [deadgate](https://github.com/david-engelmann/deadgate) | Did the required check actually run? | Branch protection, workflow YAML, and job history |
+| [stillgate](https://github.com/david-engelmann/stillgate) | Did the required check actually run? | Branch protection, workflow YAML, and job history |
 | [finaltree](https://github.com/david-engelmann/finaltree) | What exact tree did the gate run on? | Working-tree SHA-256 fingerprint bound to stamped logs |
 | [blindgate](https://github.com/david-engelmann/blindgate) | What files did the gate actually read? | Linux `strace` descriptor and path reconstruction |
 | [hookdoctor](https://github.com/david-engelmann/hookdoctor) | Do hooks enforce their declared rules? | Hook definitions reconciled against execution denials |
