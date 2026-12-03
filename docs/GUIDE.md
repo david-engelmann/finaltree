@@ -87,7 +87,7 @@ env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE finaltree stamp . --log /tmp/p
 
 ## Worked examples
 
-The [examples folder](../examples/README.md) holds two worked trees. One fingerprints a dirty tree with a generated artifact. The other stamps a gate script and verifies the log against the tree unchanged and then changed. Each script pins the git environment so the captured outputs in that folder reproduce byte for byte.
+The [examples folder](https://github.com/david-engelmann/finaltree/tree/main/examples) holds two worked trees. One fingerprints a dirty tree with a generated artifact. The other stamps a gate script and verifies the log against the tree unchanged and then changed. Each script pins the git environment so the captured outputs in that folder reproduce byte for byte.
 
 The commands below run the stamp and verify example in a throwaway copy. The verify command prints `match` and exits `0`. The captured log and the two verify answers stand in `examples/stamp-and-verify` as `stamped.log`, `verify-match.txt`, and `verify-mismatch.txt`.
 

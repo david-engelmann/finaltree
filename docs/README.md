@@ -12,7 +12,7 @@ Finaltree asks what exact tree a gate ran on by fingerprinting `HEAD`, working-t
 ## Handbook Contents
 
 - [Operator Guide](GUIDE.md) Step-by-step installation, all three CLI doors, `--` command separation, external log and build-directory placement, Git hook environment hygiene, and CI workflows.
-- [Examples](../examples/README.md) Two worked trees with scripts and captured fingerprint, stamp, and verify output.
+- [Examples](https://github.com/david-engelmann/finaltree/tree/main/examples) Two worked trees with scripts and captured fingerprint, stamp, and verify output.
 - [Architecture](ARCHITECTURE.md) Working-tree and submodule scanning, token-based glob matching, tamper-evident log sealing, and Gate Truth suite boundaries.
 - [Wire Formats](FORMATS.md) Deterministic JSON and line-stamped schemas across `finaltree-fingerprint/1`, `finaltree-stamped-log/1`, and `verify` diff lines.
 - [Performance](PERFORMANCE.md) Measured synthetic throughput, latency charts, and reproducible `scripts/bench.py` harness.
